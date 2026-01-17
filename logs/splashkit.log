@@ -8695,3 +8695,7 @@
 (26/12/2025) WARNING -> Attempting to read details of invalid bitmap [raised in images.cpp:490]
 (26/12/2025) WARNING -> Attempting to read details of invalid bitmap [raised in images.cpp:501]
 (26/12/2025) WARNING -> Error trying to draw bitmap: passed in bmp is an invalid bitmap pointer. [raised in images.cpp:230]
+(15/01/2026) WARNING -> Unable to locate file for apartment_bg (/home/h4d35/Documents/RetroFracture/images/assets/envs/Apartment Room.png) [raised in images.cpp:102]
+(15/01/2026) WARNING -> Unable to locate file for apartment_bg (/home/h4d35/Documents/RetroFracture/images/assets/envs/Apartment Room.png) [raised in images.cpp:102]
+(15/01/2026) WARNING -> Unable to locate file for apartment_bg (/home/h4d35/Documents/RetroFracture/images/assets/envs/Apartment Room.png) [raised in images.cpp:102]
+(15/01/2026) WARNING -> Unable to locate file for apartment_bg (/home/h4d35/Documents/RetroFracture/images/assets/envs/Apartment Room.png) [raised in images.cpp:102]

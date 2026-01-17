@@ -1,213 +1,382 @@
 #include "game.h"
 #include <iostream>
 
-Game::Game() : quit_game(false), camera_pos(point_at(0, 0)) {
-    // Load the background image
-    background = load_bitmap("background", "assets/envs/Apartment Hallway.png");
+/**
+ * Game constructor
+ * Initializes game state and starts in hallway level
+ */
+Game::Game() : 
+    quit_game(false), 
+    current_level(LEVEL_HALLWAY),
+    camera_pos(point_at(0, 0)),
+    nearby_interaction_prompt("")
+{
+    // Initialize game in hallway level
+    enter_hallway();
+}
+
+/**
+ * Transition to hallway level
+ * Resets player position and camera for hallway
+ */
+void Game::enter_hallway() 
+{
+    current_level = LEVEL_HALLWAY;
     
-    // Get original background dimensions
-    background_original_width = bitmap_width(background);
-    background_original_height = bitmap_height(background);
+    // Load hallway assets
+    hallway.load();
     
-    // Scale to fit width (800px)
-    scale_factor = 800.0f / background_original_width;
-    
-    // Calculate scaled dimensions
-    background_scaled_width = background_original_width * scale_factor;
-    background_scaled_height = background_original_height * scale_factor;
-    
-    // Calculate where to position the background vertically (center it)
-    background_y_offset = (600 - background_scaled_height) / 2;
-    
-    // Set ground level
-    ground_level = background_scaled_height - 189;
-    
-    // ====================================================
-    // START PLAYER AT LEFT EDGE ON THE GROUND
-    // ====================================================
-    float start_x = 48.0f;  // Half sprite width (96/2), so player doesn't go off-screen
-    float start_y = ground_level;  // On the ground
-    
-    player.set_position(point_at(start_x, start_y));
-    
-    // Set player to grounded state immediately
+    // Position player at hallway start
+    const float START_X = 48.0f;
+    player.set_position(point_at(START_X, hallway.get_ground_level()));
     player.set_grounded(true);
     player.set_state(STATE_IDLE);
     
-    // Start camera so player is at left edge of screen
-    // Camera x = player.x - 400 (center of screen)
-    camera_pos = point_at(start_x - 400, start_y - 300);
-    
-    // Clamp camera to not go past left edge of background
+    // Reset camera with left boundary clamping
+    camera_pos = point_at(START_X - 400.0f, hallway.get_ground_level() - 300.0f);
     if (camera_pos.x < 0) camera_pos.x = 0;
+    if (camera_pos.y < -100.0f) camera_pos.y = -100.0f; // Prevent excessive negative Y
     
-    write_line("Player starting at left edge: " + std::to_string(start_x) + ", " + std::to_string(start_y));
-    write_line("Background Y offset: " + std::to_string(background_y_offset));
+    // Clear interaction prompt
+    nearby_interaction_prompt = "";
+    
+    write_line("Entered hallway level");
 }
 
-void Game::run() {
-    while (!quit_game && !quit_requested()) {
+/**
+ * Transition to apartment level
+ * Resets player position and camera for apartment
+ */
+void Game::enter_apartment101() 
+{
+    current_level = LEVEL_APARTMENT_101;
+    apartment101.reset_door();  // Reset apartment door state
+    
+    // Position player in center of apartment
+    const float START_X = 400.0f;
+    player.set_position(point_at(START_X, apartment101.get_ground_level()));
+    player.set_grounded(true);
+    player.set_state(STATE_IDLE);
+    
+    // Reset camera (no horizontal clamping in apartment)
+    camera_pos = point_at(START_X - 400.0f, apartment101.get_ground_level() - 300.0f);
+    
+    // Clear interaction prompt
+    nearby_interaction_prompt = "";
+    
+    write_line("Entered Apartment 101 (Level 1)");
+}
+
+/**
+ * Main game loop
+ * Runs at 60 FPS until quit is requested
+ */
+void Game::run() 
+{
+    while (!quit_game && !quit_requested()) 
+    {
         process_events();
         handle_input();
         update();
         draw();
-        refresh_screen(60);
+        refresh_screen(60);  // Cap at 60 FPS
     }
 }
 
-void Game::update() {
+/**
+ * Update game state
+ * Handles player updates, camera movement, and level-specific logic
+ */
+void Game::update() 
+{
+    // Update player physics and animation
     player.update();
     update_camera();
-    check_boundaries();
+    
+    // Clear interaction prompt first
+    nearby_interaction_prompt = "";
+    
+    // Level-specific updates
+    switch (current_level) 
+    {
+        case LEVEL_HALLWAY:
+            hallway.check_boundaries(player);
+            hallway.check_interactions(player);
+            
+            // Update interaction prompt for nearby objects
+            {
+                Interactable* nearby = hallway.get_nearby_interactable();
+                if (nearby != nullptr && !nearby->get_is_triggered()) 
+                {
+                    nearby_interaction_prompt = "Press E to enter " + nearby->get_label();
+                }
+            }
+            break;
+            
+        case LEVEL_APARTMENT_101:
+            apartment101.check_boundaries(player);
+            apartment101.check_interactions(player);
+            
+            // Update interaction prompt for exit door
+            if (apartment101.is_door_triggered()) 
+            {
+                nearby_interaction_prompt = "Press E to exit to hallway";
+            }
+            break;
+    }
 }
 
-void Game::update_camera() {
+/**
+ * Update camera position with smooth following
+ * Applies different clamping rules per level
+ */
+void Game::update_camera() 
+{
+    const float CAMERA_LERP_FACTOR = 0.1f;  // Smoothing factor
     point_2d player_pos = player.get_position();
     
-    // Center camera on player (both horizontally and vertically)
-    float target_camera_x = player_pos.x - 400;  // Half of window width
-    float target_camera_y = player_pos.y - 300;  // Half of window height
+    // Target camera position (centered on player)
+    float target_camera_x = player_pos.x - 400.0f;
+    float target_camera_y = player_pos.y - 300.0f;
     
-    // Smooth camera movement
-    camera_pos.x = camera_pos.x * 0.9f + target_camera_x * 0.1f;
-    camera_pos.y = camera_pos.y * 0.9f + target_camera_y * 0.1f;
+    // Smooth camera movement using linear interpolation
+    camera_pos.x = camera_pos.x * (1.0f - CAMERA_LERP_FACTOR) + target_camera_x * CAMERA_LERP_FACTOR;
+    camera_pos.y = camera_pos.y * (1.0f - CAMERA_LERP_FACTOR) + target_camera_y * CAMERA_LERP_FACTOR;
     
-    // Clamp camera to left edge only (can't go left of background)
-    if (camera_pos.x < 0) camera_pos.x = 0;
+    // Apply level-specific camera constraints
+    if (current_level == LEVEL_HALLWAY) 
+    {
+        // Prevent camera from going left of hallway
+        if (camera_pos.x < 0) 
+        {
+            camera_pos.x = 0;
+        }
+        
+        // Prevent camera from going too high (show ceiling)
+        float min_camera_y = hallway.get_ground_level() - 450.0f; // Adjust as needed
+        if (camera_pos.y < min_camera_y) 
+        {
+            camera_pos.y = min_camera_y;
+        }
+    }
+    
+    // General camera constraints (apply to all levels)
+    // Prevent camera from going too high
+    float max_camera_y = get_current_ground_level() - 200.0f; // Keep some sky visible
+    if (camera_pos.y > max_camera_y) 
+    {
+        camera_pos.y = max_camera_y;
+    }
+    
+    // Prevent excessive negative camera Y
+    float min_camera_y_general = -100.0f; // Adjust as needed
+    if (camera_pos.y < min_camera_y_general) 
+    {
+        camera_pos.y = min_camera_y_general;
+    }
 }
 
-point_2d Game::world_to_screen(point_2d world_pos) {
-    // Convert world coordinates to screen coordinates
-    return point_at(world_pos.x - camera_pos.x, 
-                   world_pos.y - camera_pos.y + background_y_offset);
+/**
+ * Convert world coordinates to screen coordinates
+ * @param world_pos World position to convert
+ * @return Corresponding screen position
+ */
+point_2d Game::world_to_screen(point_2d world_pos) const 
+{
+    float background_y_offset = get_current_background_y_offset();
+    return point_at(
+        world_pos.x - camera_pos.x, 
+        world_pos.y - camera_pos.y + background_y_offset
+    );
 }
 
-void Game::draw() {
-    // Clear with a dark color (better for hallway)
-    clear_screen(COLOR_BLACK);
+/**
+ * Get current level's ground level
+ * @return Ground Y-coordinate for current level
+ */
+float Game::get_current_ground_level() const 
+{
+    switch (current_level) 
+    {
+        case LEVEL_HALLWAY: 
+            return hallway.get_ground_level();
+        case LEVEL_APARTMENT_101: 
+            return apartment101.get_ground_level();
+        default: 
+            return 500.0f;  // Fallback default
+    }
+}
+
+/**
+ * Get current level's background Y offset
+ * @return Background offset for current level
+ */
+float Game::get_current_background_y_offset() const 
+{
+    switch (current_level) 
+    {
+        case LEVEL_HALLWAY: 
+            return hallway.get_y_offset();
+        case LEVEL_APARTMENT_101: 
+            return 0.0f;  // No offset for apartment
+        default: 
+            return 0.0f;
+    }
+}
+
+/**
+ * Render game frame
+ * Draws level background, player, and HUD elements
+ */
+void Game::draw() 
+{
+    // Draw level-specific background
+    switch (current_level) 
+    {
+        case LEVEL_HALLWAY:
+            hallway.draw(camera_pos);
+            break;
+            
+        case LEVEL_APARTMENT_101:
+            apartment101.draw(player, camera_pos);
+            break;
+    }
     
-    // Draw the scaled background at the correct Y offset
-    float draw_x = -camera_pos.x;
-    float draw_y = background_y_offset - camera_pos.y;  // Apply vertical camera movement too
-    
-    drawing_options opts = option_scale_bmp(scale_factor, scale_factor);
-    draw_bitmap(background, draw_x, draw_y, opts);
-    
-    // Draw player at screen position
+    // Draw player character
     point_2d screen_pos = world_to_screen(player.get_position());
     player.draw_at(screen_pos);
     
-    // Draw simple instructions
-    draw_text("CONTROLS: A (Left), D (Right), W (Jump)", COLOR_YELLOW, 10, 10);
-    draw_text("ESC to quit | R to reset", COLOR_YELLOW, 10, 30);
+    // Determine if player is in hallway for HUD rendering
+    bool in_hallway = is_in_hallway();
     
-    // Debug info - top section
-    point_2d world_pos = player.get_position();
-    std::string world_text = "WORLD: (" + std::to_string((int)world_pos.x) + 
-                            ", " + std::to_string((int)world_pos.y) + ")";
-    draw_text(world_text, COLOR_YELLOW, 10, 50);
+    // Draw all HUD elements
+    hud.draw_controls(in_hallway);
+    hud.draw_debug_info(player, camera_pos, in_hallway);
     
-    std::string camera_text = "CAMERA: (" + std::to_string((int)camera_pos.x) + 
-                             ", " + std::to_string((int)camera_pos.y) + ")";
-    draw_text(camera_text, COLOR_YELLOW, 10, 70);
+    // Draw level name
+    std::string level_name = in_hallway ? "Apartment Hallway" : "Apartment 101";
+    hud.draw_level_info(level_name, in_hallway);
     
-    std::string bg_text = "BG: " + std::to_string((int)background_scaled_width) + 
-                         "x" + std::to_string((int)background_scaled_height);
-    draw_text(bg_text, COLOR_YELLOW, 10, 90);
-    
-    // Draw ground line
-    float screen_ground_y = world_to_screen(point_at(0, ground_level)).y;
-    draw_line(COLOR_RED, 0, screen_ground_y, 800, screen_ground_y);
-    draw_text("GROUND", COLOR_RED, 10, screen_ground_y - 10);
-    
-    // Draw left boundary
-    if (camera_pos.x <= 0) {
-        draw_line(COLOR_RED, 0, 0, 0, 600);
-        draw_text("LEFT BOUNDARY", COLOR_RED, 5, 20);
-    }
+    // Draw interaction prompt if available
+    hud.draw_interaction_prompt(nearby_interaction_prompt, in_hallway);
 }
 
-void Game::check_boundaries() {
-    point_2d pos = player.get_position();
+/**
+ * Handle user input
+ * Processes keyboard input for movement, interactions, and game control
+ */
+void Game::handle_input() 
+{
+    bool in_hallway = is_in_hallway();
     
-    // ====================================================
-    // LEFT-SIDE COLLISION ONLY
-    // ====================================================
-    float sprite_half_width = 48;  // 96px sprite, half is 48px
-    
-    // Left boundary - player can't go past left edge
-    if (pos.x < sprite_half_width) {
-        pos.x = sprite_half_width;
-    }
-    
-    // No right boundary - player can move freely to the right
-    
-    // Ground collision
-    if (pos.y > ground_level) {
-        pos.y = ground_level;
-        if (!player.get_is_grounded() && player.get_state() == STATE_FALL) {
-            player.set_state(STATE_IDLE);
-        }
-        player.set_grounded(true);
-    }
-    
-    // Ceiling collision
-    float ceiling_level = 50;
-    if (pos.y < ceiling_level) {
-        pos.y = ceiling_level;
-        player.stop_vertical_movement();
-    }
-    
-    // Update player position
-    player.set_position(pos);
-}
-
-void Game::handle_input() {
-    if (key_down(A_KEY)) {
-        // Check if player is at left boundary
-        point_2d pos = player.get_position();
-        float sprite_half_width = 48;
-        if (pos.x > sprite_half_width) {  // Only move left if not at boundary
+    // --- Player Movement ---
+    if (key_down(A_KEY)) 
+    {
+        if (in_hallway) 
+        {
+            // In hallway: check left boundary
+            point_2d pos = player.get_position();
+            const float SPRITE_HALF_WIDTH = 48.0f;
+            if (pos.x > SPRITE_HALF_WIDTH) 
+            {
+                player.move_left();
+            }
+        } 
+        else 
+        {
+            // In apartment: no left boundary
             player.move_left();
         }
     }
-    else if (key_down(D_KEY)) {
+    else if (key_down(D_KEY)) 
+    {
         player.move_right();
     }
-    else {
+    else 
+    {
         player.stop_moving();
     }
     
-    if (key_typed(W_KEY)) {
+    // Jump input
+    if (key_typed(W_KEY)) 
+    {
         player.jump();
     }
     
-    if (key_down(ESCAPE_KEY)) {
-        quit_game = true;
+    // --- Interaction Input ---
+    if (key_typed(E_KEY)) 
+    {
+        if (in_hallway) 
+        {
+            Interactable* nearby = hallway.get_nearby_interactable();
+            if (nearby != nullptr && !nearby->get_is_triggered()) 
+            {
+                hallway.trigger_interaction(nearby->get_id());
+                
+                // Handle specific door interactions
+                if (nearby->get_id() == "door1") 
+                {
+                    enter_apartment101();
+                } 
+                else if (nearby->get_id() == "door2") 
+                {
+                    write_line("Apartment 102 (coming soon!)");
+                    // Future: enter_apartment102();
+                }
+            }
+        } 
+        else 
+        {
+            // Only exit apartment if door is triggered
+            if (apartment101.is_door_triggered()) 
+            {
+                enter_hallway();
+            }
+        }
     }
     
-    // Debug: reset to starting position
-    if (key_typed(R_KEY)) {
-        float start_x = 48.0f;
-        player.set_position(point_at(start_x, ground_level));
-        player.set_grounded(true);
-        player.set_state(STATE_IDLE);
-        camera_pos = point_at(start_x - 400, ground_level - 300);
-        if (camera_pos.x < 0) camera_pos.x = 0;
+    // --- Global Controls ---
+    if (key_down(ESCAPE_KEY)) 
+    {
+        if (!in_hallway) 
+        {
+            enter_hallway();  // Return to hallway from apartment
+        } 
+        else 
+        {
+            quit_game = true;  // Quit game from hallway
+        }
     }
     
-    // Debug: move camera with arrow keys
-    if (key_down(LEFT_KEY)) {
-        camera_pos.x -= 10;
-        if (camera_pos.x < 0) camera_pos.x = 0;
-    }
-    if (key_down(RIGHT_KEY)) {
-        camera_pos.x += 10;
-    }
-    if (key_down(UP_KEY)) {
-        camera_pos.y -= 10;
-    }
-    if (key_down(DOWN_KEY)) {
-        camera_pos.y += 10;
+    // --- Debug Controls ---
+    if (key_typed(R_KEY)) 
+    {
+        if (in_hallway) 
+        {
+            // Reset hallway position
+            const float START_X = 48.0f;
+            player.set_position(point_at(START_X, hallway.get_ground_level()));
+            player.set_grounded(true);
+            player.set_state(STATE_IDLE);
+            
+            camera_pos = point_at(START_X - 400.0f, hallway.get_ground_level() - 300.0f);
+            if (camera_pos.x < 0) camera_pos.x = 0;
+            if (camera_pos.y < -100.0f) camera_pos.y = -100.0f;
+            
+            // Reset hallway interactions
+            hallway.setup_interactables();
+        } 
+        else 
+        {
+            // Reset apartment position
+            const float START_X = 400.0f;
+            player.set_position(point_at(START_X, apartment101.get_ground_level()));
+            player.set_grounded(true);
+            player.set_state(STATE_IDLE);
+            
+            camera_pos = point_at(START_X - 400.0f, apartment101.get_ground_level() - 300.0f);
+        }
+        
+        nearby_interaction_prompt = "";
     }
 }
