@@ -19,6 +19,8 @@ private:
     float scale_factor;                   // Scaling factor
     float y_offset;                       // Vertical offset for centering
     float ground_level;                   // Walkable ground level
+    float left_boundary_offset;           // Offset from left edge to playable area
+    float floor_offset;                   // Offset from bottom to floor level
     
     std::vector<Interactable> interactables; // List of interactable objects
     Interactable* nearby_interactable;       // Currently nearby interactable
@@ -41,6 +43,8 @@ public:
     // Getters
     float get_ground_level() const { return ground_level; }
     float get_y_offset() const { return y_offset; }
+    float get_left_boundary_offset() const { return left_boundary_offset; }
+    float get_floor_offset() const { return floor_offset; }
     Interactable* get_nearby_interactable() const { return nearby_interactable; }
     const std::vector<Interactable>& get_interactables() const { return interactables; }
     const bitmap& get_background() const { return background; }

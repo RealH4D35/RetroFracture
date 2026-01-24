@@ -26,8 +26,8 @@ void Game::enter_hallway()
     // Load hallway assets
     hallway.load();
     
-    // Position player at hallway start
-    const float START_X = 48.0f;
+    // Position player at hallway start (near the lobby exit)
+    const float START_X = 1435.0f;  // Position of "hexit" (Exit To Lobby)
     player.set_position(point_at(START_X, hallway.get_ground_level()));
     player.set_grounded(true);
     player.set_state(STATE_IDLE);
@@ -52,8 +52,9 @@ void Game::enter_apartment101()
     current_level = LEVEL_APARTMENT_101;
     apartment101.reset_door();  // Reset apartment door state
     
-    // Position player in center of apartment
-    const float START_X = 400.0f;
+    // Position player at apartment door position
+    // Using the same X position as the exit door in the apartment level
+    const float START_X = 100.0f;  // This matches the exit_door X position in lvl1.cpp
     player.set_position(point_at(START_X, apartment101.get_ground_level()));
     player.set_grounded(true);
     player.set_state(STATE_IDLE);
@@ -323,6 +324,31 @@ void Game::handle_input()
                     write_line("Apartment 102 (coming soon!)");
                     // Future: enter_apartment102();
                 }
+                else if (nearby->get_id() == "door3") 
+                {
+                    write_line("Apartment 103 (coming soon!)");
+                    // Future: enter_apartment103();
+                }
+                else if (nearby->get_id() == "door5") 
+                {
+                    write_line("Apartment 105 (coming soon!)");
+                    // Future: enter_apartment105();
+                }
+                else if (nearby->get_id() == "door6") 
+                {
+                    write_line("Apartment 106 (coming soon!)");
+                    // Future: enter_apartment106();
+                }
+                else if (nearby->get_id() == "door7") 
+                {
+                    write_line("Apartment 107 (coming soon!)");
+                    // Future: enter_apartment107();
+                }
+                else if (nearby->get_id() == "hexit") 
+                {
+                    write_line("Exit to lobby (coming soon!)");
+                    // Future: enter_lobby();
+                }
             }
         } 
         else 
@@ -330,7 +356,22 @@ void Game::handle_input()
             // Only exit apartment if door is triggered
             if (apartment101.is_door_triggered()) 
             {
-                enter_hallway();
+                // When exiting apartment, spawn at the apartment 101 door position
+                current_level = LEVEL_HALLWAY;
+                
+                // Position player at apartment 101 door position in hallway
+                const float DOOR_X = 80.0f;  // X position of apartment 101 door
+                player.set_position(point_at(DOOR_X, hallway.get_ground_level()));
+                player.set_grounded(true);
+                player.set_state(STATE_IDLE);
+                
+                // Reset camera
+                camera_pos = point_at(DOOR_X - 400.0f, hallway.get_ground_level() - 300.0f);
+                if (camera_pos.x < 0) camera_pos.x = 0;
+                if (camera_pos.y < -100.0f) camera_pos.y = -100.0f;
+                
+                nearby_interaction_prompt = "";
+                write_line("Exited to hallway at apartment 101 door");
             }
         }
     }
@@ -340,7 +381,22 @@ void Game::handle_input()
     {
         if (!in_hallway) 
         {
-            enter_hallway();  // Return to hallway from apartment
+            // When pressing ESC in apartment, return to hallway at apartment 101 door
+            current_level = LEVEL_HALLWAY;
+            
+            // Position player at apartment 101 door position in hallway
+            const float DOOR_X = 80.0f;  // X position of apartment 101 door
+            player.set_position(point_at(DOOR_X, hallway.get_ground_level()));
+            player.set_grounded(true);
+            player.set_state(STATE_IDLE);
+            
+            // Reset camera
+            camera_pos = point_at(DOOR_X - 400.0f, hallway.get_ground_level() - 300.0f);
+            if (camera_pos.x < 0) camera_pos.x = 0;
+            if (camera_pos.y < -100.0f) camera_pos.y = -100.0f;
+            
+            nearby_interaction_prompt = "";
+            write_line("Returned to hallway at apartment 101 door (ESC)");
         } 
         else 
         {
@@ -353,8 +409,8 @@ void Game::handle_input()
     {
         if (in_hallway) 
         {
-            // Reset hallway position
-            const float START_X = 48.0f;
+            // Reset hallway position to lobby exit
+            const float START_X = 1435.0f;
             player.set_position(point_at(START_X, hallway.get_ground_level()));
             player.set_grounded(true);
             player.set_state(STATE_IDLE);
@@ -368,8 +424,8 @@ void Game::handle_input()
         } 
         else 
         {
-            // Reset apartment position
-            const float START_X = 400.0f;
+            // Reset apartment position to door position
+            const float START_X = 100.0f;
             player.set_position(point_at(START_X, apartment101.get_ground_level()));
             player.set_grounded(true);
             player.set_state(STATE_IDLE);
