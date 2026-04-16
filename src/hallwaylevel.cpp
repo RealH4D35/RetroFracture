@@ -1,5 +1,6 @@
 #include "hallwaylevel.h"
 #include <iostream>
+#include <sstream>
 
 /**
  * HallwayLevel constructor
@@ -13,9 +14,12 @@ HallwayLevel::HallwayLevel() :
     scale_factor(0), 
     y_offset(0), 
     ground_level(0),
-    left_boundary_offset(0),  // New: offset from left edge of image to playable area
-    floor_offset(0),          // New: offset from bottom of image to floor
-    nearby_interactable(nullptr)
+    left_boundary_offset(0),  // Offset from left edge of image to playable area
+    floor_offset(0),          // Offset from bottom of image to floor
+    ceiling_level(0),         // Will be set after scaling
+    right_boundary(0),        // 0 = infinite (no right boundary)
+    nearby_interactable(nullptr),
+    show_boundaries(true)     // Enable debug by default
 {
     // Initialization complete - resources loaded in load() method
 }
@@ -77,8 +81,19 @@ void HallwayLevel::load()
     // Calculate ground level: bottom of image minus floor offset
     ground_level = scaled_height - floor_offset;
     
+    // Set ceiling level (top of playable area, e.g., ground level - 400)
+    ceiling_level = ground_level - 400.0f;  // Adjust as needed
+    
+    // Right boundary: set to scaled_width (or 0 for infinite)
+    // For a finite hallway, set to scaled_width (the image width in world coords)
+    right_boundary = scaled_width;  // Playable area ends at image edge
+    
     write_line("Ground level set to: " + std::to_string(ground_level) + 
                " (Y offset: " + std::to_string(y_offset) + ")");
+    write_line("Boundaries: left=" + std::to_string(left_boundary_offset) +
+               ", right=" + std::to_string(right_boundary) +
+               ", ground=" + std::to_string(ground_level) +
+               ", ceiling=" + std::to_string(ceiling_level));
     
     // Setup interactable objects
     setup_interactables();
@@ -133,12 +148,67 @@ void HallwayLevel::draw(const point_2d& camera_pos) const
         interactable.draw(camera_pos, y_offset);
     }
     
-    // Debug: Draw ground level line (remove in production)
-    // draw_line(COLOR_RED, 0, y_offset + ground_level - camera_pos.y, 
-    //           800, y_offset + ground_level - camera_pos.y);
-    // Debug: Draw left boundary line (remove in production)
-    // draw_line(COLOR_BLUE, left_boundary_offset, 0, 
-    //           left_boundary_offset, 600);
+    // Draw debug boundaries if enabled
+    if (show_boundaries)
+    {
+        draw_boundaries(camera_pos);
+    }
+}
+
+/**
+ * Draw debug boundary lines and labels for hallway
+ * @param camera_pos Camera position for world-to-screen conversion
+ */
+void HallwayLevel::draw_boundaries(const point_2d& camera_pos) const
+{
+    // Helper lambdas for coordinate conversion
+    auto world_to_screen_x = [&](float world_x) -> float {
+        return world_x - camera_pos.x;
+    };
+    
+    auto world_to_screen_y = [&](float world_y) -> float {
+        return world_y - camera_pos.y + y_offset;
+    };
+    
+    color floor_ceiling_color = COLOR_RED;
+    color wall_color = COLOR_GREEN;
+    
+    // --- Floor (red) ---
+    float screen_floor = world_to_screen_y(ground_level);
+    draw_line(floor_ceiling_color, 0, screen_floor, 800, screen_floor);
+    draw_text("FLOOR", floor_ceiling_color, 10, screen_floor - 20);
+    
+    // --- Ceiling (red) ---
+    float screen_ceiling = world_to_screen_y(ceiling_level);
+    draw_line(floor_ceiling_color, 0, screen_ceiling, 800, screen_ceiling);
+    draw_text("CEILING", floor_ceiling_color, 10, screen_ceiling + 5);
+    
+    // --- Left wall (green) ---
+    float screen_left = world_to_screen_x(left_boundary_offset);
+    if (screen_left >= -50 && screen_left <= 850)
+    {
+        draw_line(wall_color, screen_left, 0, screen_left, 600);
+        draw_text("LEFT WALL", wall_color, screen_left + 5, 100);
+    }
+    
+    // --- Right wall (green) - only if finite ---
+    if (right_boundary > 0.0f)
+    {
+        float screen_right = world_to_screen_x(right_boundary);
+        if (screen_right >= -50 && screen_right <= 850)
+        {
+            draw_line(wall_color, screen_right, 0, screen_right, 600);
+            draw_text("RIGHT WALL", wall_color, screen_right - 80, 100);
+        }
+        else
+        {
+            draw_text("RIGHT WALL: " + std::to_string((int)right_boundary), wall_color, 600, 100);
+        }
+    }
+    else
+    {
+        draw_text("RIGHT: INFINITE", wall_color, 650, 100);
+    }
 }
 
 /**
@@ -151,11 +221,20 @@ void HallwayLevel::check_boundaries(Player& player)
     const float SPRITE_HALF_WIDTH = 48.0f;
     
     // Left boundary: left_boundary_offset is where the actual playable area starts
-    // So the left wall is at left_boundary_offset
     const float LEFT_BOUNDARY = left_boundary_offset + SPRITE_HALF_WIDTH;
     if (pos.x < LEFT_BOUNDARY) 
     {
         pos.x = LEFT_BOUNDARY;
+    }
+    
+    // Right boundary (if set)
+    if (right_boundary > 0.0f)
+    {
+        const float RIGHT_BOUNDARY = right_boundary - SPRITE_HALF_WIDTH;
+        if (pos.x > RIGHT_BOUNDARY)
+        {
+            pos.x = RIGHT_BOUNDARY;
+        }
     }
     
     // Ground collision
@@ -167,6 +246,13 @@ void HallwayLevel::check_boundaries(Player& player)
             player.set_state(STATE_IDLE);
         }
         player.set_grounded(true);
+    }
+    
+    // Ceiling collision (if defined)
+    if (ceiling_level > 0.0f && pos.y < ceiling_level)
+    {
+        pos.y = ceiling_level;
+        player.stop_vertical_movement();
     }
     
     // Apply corrected position

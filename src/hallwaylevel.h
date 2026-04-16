@@ -21,9 +21,13 @@ private:
     float ground_level;                   // Walkable ground level
     float left_boundary_offset;           // Offset from left edge to playable area
     float floor_offset;                   // Offset from bottom to floor level
+    float ceiling_level;                  // Ceiling height (optional)
+    float right_boundary;                 // Right boundary world X (0 = infinite)
     
     std::vector<Interactable> interactables; // List of interactable objects
     Interactable* nearby_interactable;       // Currently nearby interactable
+    
+    bool show_boundaries;                  // Debug flag for drawing boundaries
 
 public:
     HallwayLevel();                         // Constructor
@@ -49,11 +53,18 @@ public:
     const std::vector<Interactable>& get_interactables() const { return interactables; }
     const bitmap& get_background() const { return background; }
     
+    // Debug control
+    void set_show_boundaries(bool show) { show_boundaries = show; }
+    bool get_show_boundaries() const { return show_boundaries; }
+    
     // Setup methods
     void setup_interactables();             // Initialize interactable objects
     
     // Interaction triggers
     void trigger_interaction(const std::string& id); // Trigger specific interaction
+    
+private:
+    void draw_boundaries(const point_2d& camera_pos) const; // Draw debug boundaries
 };
 
 #endif
