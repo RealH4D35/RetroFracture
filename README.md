@@ -11,9 +11,9 @@ RetroFracture is a multi-genre arcade game built in C++ using SplashKit, featuri
 ### 🎯 Genre-Switching Gameplay
 
 - **Platformer**: Precision jumping and exploration
-- **Run & Slash**: Melee combat with acquired weapons  
-- **Beat 'Em Up**: Combo-based boss battles
-- **Top-Down Shmup**: Vehicle combat
+- **Run & Slash**: Melee combat with acquired weapons 
+- **Beat 'Em Up**: Combo-based boss battles [In Future]
+- **Top-Down Shmup**: Vehicle combat [In Future]
 
 ### 🎨 Visual Style
 
@@ -101,13 +101,13 @@ RetroFracture/
 Act 1:
 ├── ✅ Apartment Hallway
 ├── 🔄 Apartments (101 - 107)
-│	- Apartment 101 - Player apartment
-│	- Apartment 102 - Annoyed neighbor 1 apartment
-│	- Apartment 103 - Annoyed neighbor 2 apartment
-│	- Apartment 104 - Abandoned apartment
-│	- Apartment 105 - Angry neighbor apartment
-│	- Apartment 106 - Enemy apartment 1 (Small)
-│	- Apartment 107 & 108 - Enemy apartment 2 (Big)
+│	- Apartment 101 - level 1
+│	- Apartment 102 - level 2
+│	- Apartment 103 - level 3
+│	- Apartment 104 - level 4
+│	- Apartment 105 - level 5
+│	- Apartment 106 - level 6
+│	- Apartment 107 & Boss
 └── 📋 Rest of apartment complex
 
 Act 2:

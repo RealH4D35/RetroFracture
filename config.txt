@@ -4,13 +4,13 @@
 title=RetroFracture
 
 # The name of the author (eg. Jane Doe)
-author=Your Name
+author=Riveen Haggalla
 
 # The genre of your game (eg. Platformer)
 genre=Multi-Genre Mashup
 
 # A Description of your game
-description=8-bit neon arcade game that switches genres each level - Platformer, Run & Gun, Beat 'em Up, and more!
+description=8-bit arcade game that switches genres each level
 
 # A classification rating to advise the nature of the content (eg. MA 15+)
 rating=PG
@@ -20,9 +20,6 @@ language=C++
 
 # Path to your game thumbnail image (eg. images/icon.png)
 image=assets/sprites/ui/preview.png
-
-# Path to the executable (game.exe)
-executable=RetroFracture.exe
 
 # Location of git repo (eg. https://github.com/studioant/arcade_game)
 repository=https://github.com/your-username/arcade-games
