@@ -6,58 +6,54 @@
 #include "interactable.h"
 
 /**
- * Level 1 - Apartment 101 class
- * Simple apartment level with configurable boundaries
+ * Level 1 - Apartment 101
+ * Uses an image background with independent world boundaries.
  */
-class Level1 
-{
+class Level1 {
 private:
-    float ground_level;        // Walkable ground level (floor Y)
-    float ceiling_level;       // Ceiling Y (top boundary)
-    float left_boundary;       // Left wall X
-    float right_boundary;      // Right wall X (set >0 for finite boundary)
-    
-    color background_color;    // Background color
-    color floor_color;         // Floor color
-    
-    Interactable exit_door;    // Exit door back to hallway
-    bool door_triggered;       // Door interaction state
-    
-    bool show_boundaries;      // Debug flag for drawing boundaries
+    bitmap background;                  // The apartment image
+    float original_width, original_height;
+    float scaled_width, scaled_height;
+    float scale_factor;
+    float y_offset;                     // vertical centering offset
+
+    float world_left_boundary;          // left wall X
+    float world_right_boundary;         // right wall X
+    float ground_level;                 // floor Y
+    float ceiling_level;                // ceiling Y
+
+    float image_offset_x;               // where the left edge of the image sits relative to world_left_boundary
+
+    Interactable exit_door;             // the door back to hallway
+    bool door_triggered;
+
+    bool show_boundaries;               // debug visualization toggle
 
 public:
-    Level1();                  // Constructor
-    
-    // Level methods
-    void update(Player& player);                          // Update level state
-    void draw(const Player& player, const point_2d& camera_pos) const; // Draw level
-    void check_boundaries(Player& player);                // Check player boundaries
-    void check_interactions(const Player& player);        // Check for interactions
-    
-    // Getters
+    Level1();
+
+    void load();                                        // load image & set boundaries
+    void unload();
+
+    void update(Player& player);
+    void draw(const Player& player, const point_2d& camera_pos) const;
+
+    void check_boundaries(Player& player);
+    void check_interactions(const Player& player);
+
     float get_ground_level() const { return ground_level; }
+    float get_y_offset() const { return y_offset; }
+    float get_world_left_boundary() const { return world_left_boundary; }
+    float get_world_right_boundary() const { return world_right_boundary; }
+
     bool is_door_triggered() const { return door_triggered; }
     void reset_door() { door_triggered = false; }
-    
-    // Boundary setters (for tuning)
-    void set_ground_level(float y) { ground_level = y; }
-    void set_ceiling_level(float y) { ceiling_level = y; }
-    void set_left_boundary(float x) { left_boundary = x; }
-    void set_right_boundary(float x) { right_boundary = x; }
-    
-    // Color setters
-    void set_background_color(color bg) { background_color = bg; }
-    void set_floor_color(color floor) { floor_color = floor; }
-    
-    // Debug control
+
     void set_show_boundaries(bool show) { show_boundaries = show; }
     bool get_show_boundaries() const { return show_boundaries; }
-    
-    // Drawing helper methods
-    void draw_background(const point_2d& camera_pos) const;  // Draw background
-    void draw_floor(const point_2d& camera_pos) const;       // Draw floor
-    void draw_grid() const;                                  // Draw reference grid
-    void draw_boundaries(const point_2d& camera_pos) const;  // Draw boundary lines & labels
+
+private:
+    void draw_boundaries(const point_2d& camera_pos) const;
 };
 
 #endif

@@ -33,6 +33,8 @@ void Game::enter_hallway()
 void Game::enter_apartment101()
 {
     current_level = LEVEL_APARTMENT_101;
+
+    apartment101.load();                 // <-- THIS FIXES THE BITMAP ERROR
     apartment101.reset_door();
 
     const float START_X = 100.0f;
@@ -90,10 +92,17 @@ void Game::update_camera()
 
     float target_x = player_pos.x - 400.0f;
     float target_y = player_pos.y - 300.0f;
+
+    // --- Apartment camera vertical offset (move everything together) ---
+    if (current_level == LEVEL_APARTMENT_101) {
+        const float APARTMENT_CAMERA_Y_OFFSET = -180.0f;   // Tune for lvl hight
+        target_y += APARTMENT_CAMERA_Y_OFFSET;
+    }
+    // ------------------------------------------------------------
+
     camera_pos.x += (target_x - camera_pos.x) * CAMERA_LERP_FACTOR;
     camera_pos.y += (target_y - camera_pos.y) * CAMERA_LERP_FACTOR;
 
-    // Hallway specific camera clamping to the explicit world boundaries
     if (current_level == LEVEL_HALLWAY) {
         const float SCREEN_WIDTH = 800.0f;
         float world_left  = hallway.get_world_left_boundary();
@@ -104,12 +113,10 @@ void Game::update_camera()
         if (camera_pos.x > world_right - SCREEN_WIDTH)
             camera_pos.x = world_right - SCREEN_WIDTH;
 
-        // vertical limits as before
         float min_camera_y = hallway.get_ground_level() - 450.0f;
         if (camera_pos.y < min_camera_y) camera_pos.y = min_camera_y;
     }
 
-    // General vertical constraints
     float max_camera_y = get_current_ground_level() - 200.0f;
     if (camera_pos.y > max_camera_y) camera_pos.y = max_camera_y;
     if (camera_pos.y < -100.0f) camera_pos.y = -100.0f;
@@ -180,7 +187,6 @@ void Game::handle_input()
 {
     bool in_hallway = is_in_hallway();
 
-    // Movement – no artificial left barrier anymore; check_boundaries() handles it
     if (key_down(A_KEY)) {
         player.move_left();
     } else if (key_down(D_KEY)) {
@@ -191,7 +197,6 @@ void Game::handle_input()
 
     if (key_typed(W_KEY)) player.jump();
 
-    // Interaction
     if (key_typed(E_KEY)) {
         if (in_hallway) {
             Interactable* nearby = hallway.get_nearby_interactable();
@@ -222,7 +227,6 @@ void Game::handle_input()
         }
     }
 
-    // Escape
     if (key_down(ESCAPE_KEY)) {
         if (!in_hallway) {
             current_level = LEVEL_HALLWAY;
@@ -241,7 +245,6 @@ void Game::handle_input()
         }
     }
 
-    // Reset
     if (key_typed(R_KEY)) {
         if (in_hallway) {
             const float START_X = 1435.0f;
@@ -263,7 +266,6 @@ void Game::handle_input()
         nearby_interaction_prompt = "";
     }
 
-    // Hitbox toggle
     if (key_typed(H_KEY)) {
         show_hitbox = !show_hitbox;
         write_line("Player hitbox: " + std::string(show_hitbox ? "ON" : "OFF"));
