@@ -135,6 +135,7 @@ void HallwayLevel::check_boundaries(Player& player)
         if (!player.get_is_grounded() && player.get_state() == STATE_FALL)
             player.set_state(STATE_IDLE);
         player.set_grounded(true);
+        player.on_land();   // <-- NEW: resets double jump & dash cooldown
     }
 
     // Ceiling

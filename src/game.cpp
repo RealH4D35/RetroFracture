@@ -16,10 +16,14 @@ void Game::enter_hallway()
     current_level = LEVEL_HALLWAY;
     hallway.load();
 
-    const float START_X = 1435.0f;  // lobby exit
+    const float START_X = 1435.0f;
     player.set_position(point_at(START_X, hallway.get_ground_level()));
     player.set_grounded(true);
     player.set_state(STATE_IDLE);
+
+    // Disable advanced abilities in the hallway
+    player.enable_double_jump(false);
+    player.enable_dash(false);
 
     camera_pos = point_at(START_X - 400.0f, hallway.get_ground_level() - 300.0f);
     if (camera_pos.x < hallway.get_world_left_boundary())
@@ -33,14 +37,18 @@ void Game::enter_hallway()
 void Game::enter_apartment101()
 {
     current_level = LEVEL_APARTMENT_101;
-
-    apartment101.load();                 // <-- THIS FIXES THE BITMAP ERROR
+    apartment101.load();
     apartment101.reset_door();
 
     const float START_X = 100.0f;
     player.set_position(point_at(START_X, apartment101.get_ground_level()));
     player.set_grounded(true);
     player.set_state(STATE_IDLE);
+    player.on_land();   // reset jump / dash status
+
+    // Enable abilities for this level
+    player.enable_double_jump(true);
+    player.enable_dash(true);
 
     camera_pos = point_at(START_X - 400.0f, apartment101.get_ground_level() - 300.0f);
     nearby_interaction_prompt = "";
@@ -93,12 +101,10 @@ void Game::update_camera()
     float target_x = player_pos.x - 400.0f;
     float target_y = player_pos.y - 300.0f;
 
-    // --- Apartment camera vertical offset (move everything together) ---
     if (current_level == LEVEL_APARTMENT_101) {
-        const float APARTMENT_CAMERA_Y_OFFSET = -180.0f;   // Tune for lvl hight
+        const float APARTMENT_CAMERA_Y_OFFSET = -180.0f;
         target_y += APARTMENT_CAMERA_Y_OFFSET;
     }
-    // ------------------------------------------------------------
 
     camera_pos.x += (target_x - camera_pos.x) * CAMERA_LERP_FACTOR;
     camera_pos.y += (target_y - camera_pos.y) * CAMERA_LERP_FACTOR;
@@ -187,16 +193,26 @@ void Game::handle_input()
 {
     bool in_hallway = is_in_hallway();
 
-    if (key_down(A_KEY)) {
-        player.move_left();
-    } else if (key_down(D_KEY)) {
-        player.move_right();
-    } else {
-        player.stop_moving();
+    // --- movement (A/D) ---
+    if (!player.get_is_dashing()) {
+        if (key_down(A_KEY)) {
+            player.move_left();
+        } else if (key_down(D_KEY)) {
+            player.move_right();
+        } else {
+            player.stop_moving();
+        }
     }
 
+    // --- jump / double jump ---
     if (key_typed(W_KEY)) player.jump();
 
+    // --- dash ---
+    if (key_typed(LEFT_SHIFT_KEY)) {
+        player.dash();
+    }
+
+    // --- interaction ---
     if (key_typed(E_KEY)) {
         if (in_hallway) {
             Interactable* nearby = hallway.get_nearby_interactable();
@@ -262,6 +278,7 @@ void Game::handle_input()
             player.set_grounded(true);
             player.set_state(STATE_IDLE);
             camera_pos = point_at(START_X - 400.0f, apartment101.get_ground_level() - 300.0f);
+            player.on_land();   // reset abilities after reset
         }
         nearby_interaction_prompt = "";
     }

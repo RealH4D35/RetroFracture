@@ -11,12 +11,21 @@ Player::Player()
       current_state(STATE_IDLE),
       current_frame_index(0),
       animation_timer(0),
-      current_animation(nullptr)
+      current_animation(nullptr),
+      double_jump_enabled(false),
+      double_jump_available(false),
+      dash_enabled(false),
+      is_dashing(false),
+      dash_direction(1),
+      dash_speed(15.0f),
+      dash_frames(10),          // lasts ~0.17s at 60fps
+      dash_timer(0),
+      dash_cooldown(30),        // half second cooldown
+      dash_cooldown_timer(0)
 {
     setup_animations();
     set_state(STATE_IDLE);
 }
-
 
 rectangle Player::get_bounding_box() const
 {
@@ -35,6 +44,8 @@ void Player::setup_animations()
                    STATE_JUMP, 12, 96, 96, 8, false);
     load_animation("assets/sprites/striker/spr_StrikerJump_strip.png",
                    STATE_FALL, 12, 96, 96, 8, false);
+    load_animation("assets/sprites/striker/spr_StrikerDash_strip.png",
+                   STATE_DASH, 8, 96, 96, 6, false);
     write_line("Player animations loaded successfully");
 }
 
@@ -56,6 +67,7 @@ void Player::load_animation(const std::string& filename, PlayerState state,
         case STATE_RUN:  anim.name = "Run"; break;
         case STATE_JUMP: anim.name = "Jump"; break;
         case STATE_FALL: anim.name = "Fall"; break;
+        case STATE_DASH: anim.name = "Dash"; break;
         default: anim.name = "Unknown";
     }
     animations[state] = anim;
@@ -63,12 +75,34 @@ void Player::load_animation(const std::string& filename, PlayerState state,
 
 void Player::update()
 {
-    if (!is_grounded) {
+    // --- gravity & vertical movement ---
+    if (!is_grounded && !is_dashing) {   // no gravity during dash (optional)
         vertical_velocity += gravity;
         position.y += vertical_velocity;
         if (vertical_velocity > 0 && current_state == STATE_JUMP)
             set_state(STATE_FALL);
     }
+
+    // --- dash logic ---
+    if (is_dashing) {
+        // move horizontally
+        position.x += dash_direction * dash_speed;
+        dash_timer--;
+        if (dash_timer <= 0) {
+            is_dashing = false;
+            dash_cooldown_timer = dash_cooldown;
+            // revert to appropriate state
+            if (is_grounded)
+                set_state(STATE_IDLE);
+            else
+                set_state(STATE_FALL);
+        }
+    } else {
+        // cooldown tick
+        if (dash_cooldown_timer > 0)
+            dash_cooldown_timer--;
+    }
+
     update_animation();
 }
 
@@ -131,6 +165,7 @@ void Player::draw_at(point_2d screen_position)
     draw_bitmap(current_animation->anim_bitmap, draw_x, draw_y, opts);
 }
 
+// ---------- movement ----------
 void Player::move_left()
 {
     position.x -= speed;
@@ -152,6 +187,13 @@ void Player::jump()
     if (is_grounded) {
         vertical_velocity = jump_force;
         is_grounded = false;
+        double_jump_available = double_jump_enabled;   // reset double jump
+        set_state(STATE_JUMP);
+    }
+    else if (double_jump_enabled && double_jump_available && !is_dashing) {
+        // second jump (allowed in air, but not during dash to avoid exploits)
+        vertical_velocity = jump_force;
+        double_jump_available = false;
         set_state(STATE_JUMP);
     }
 }
@@ -160,4 +202,38 @@ void Player::stop_moving()
 {
     if (is_grounded && current_state == STATE_RUN)
         set_state(STATE_IDLE);
+}
+
+// ---------- new abilities ----------
+void Player::dash()
+{
+    if (!dash_enabled || is_dashing || dash_cooldown_timer > 0)
+        return;
+
+    is_dashing = true;
+    dash_timer = dash_frames;
+    dash_direction = facing_right ? 1 : -1;
+    set_state(STATE_DASH);
+}
+
+void Player::on_land()
+{
+    double_jump_available = double_jump_enabled;
+    dash_cooldown_timer = 0;                // dash instantly recharges on landing
+}
+
+void Player::enable_double_jump(bool enable)
+{
+    double_jump_enabled = enable;
+    if (!enable) double_jump_available = false;
+}
+
+void Player::enable_dash(bool enable)
+{
+    dash_enabled = enable;
+    if (!enable) {
+        is_dashing = false;
+        dash_timer = 0;
+        dash_cooldown_timer = 0;
+    }
 }

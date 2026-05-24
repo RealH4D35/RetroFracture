@@ -4,35 +4,55 @@
 #include "splashkit.h"
 #include "player.h"
 #include "interactable.h"
+#include <vector>
 
 /**
- * Level 1 - Apartment 101
- * Uses an image background with independent world boundaries.
+ * A thin vertical wall obstacle.
+ * - x: world x coordinate of the wall centre
+ * - y_top, y_bottom: vertical range (y_top is the top, y_bottom is the bottom; note y increases downward)
+ * - half_width: half thickness (default 5 pixels)
  */
+struct WallSegment
+{
+    float x;
+    float y_top;
+    float y_bottom;
+    float half_width;
+    WallSegment(float x, float y_top, float y_bottom, float hw = 5.0f)
+        : x(x), y_top(y_top), y_bottom(y_bottom), half_width(hw) {}
+};
+
 class Level1 {
 private:
-    bitmap background;                  // The apartment image
+    bitmap background;
     float original_width, original_height;
     float scaled_width, scaled_height;
     float scale_factor;
-    float y_offset;                     // vertical centering offset
+    float y_offset;
 
-    float world_left_boundary;          // left wall X
-    float world_right_boundary;         // right wall X
-    float ground_level;                 // floor Y
-    float ceiling_level;                // ceiling Y
+    float world_left_boundary;
+    float world_right_boundary;
+    float ground_level;              // representative floor height (for camera)
+    float ceiling_level;
 
-    float image_offset_x;               // where the left edge of the image sits relative to world_left_boundary
+    float image_offset_x;
 
-    Interactable exit_door;             // the door back to hallway
+    // --- NEW: polyline ground data ---
+    std::vector<point_2d> ground_path;   // sorted by x, no duplicate x
+    float global_ground_level;           // fallback when x is outside the path
+    float get_ground_y(float x) const;   // returns floor y at any x
+
+    // --- NEW: vertical interior walls ---
+    std::vector<WallSegment> wall_segments;
+
+    Interactable exit_door;
     bool door_triggered;
-
-    bool show_boundaries;               // debug visualization toggle
+    bool show_boundaries;
 
 public:
     Level1();
 
-    void load();                                        // load image & set boundaries
+    void load();
     void unload();
 
     void update(Player& player);

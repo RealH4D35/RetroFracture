@@ -9,7 +9,8 @@ enum PlayerState {
     STATE_IDLE,
     STATE_RUN,
     STATE_JUMP,
-    STATE_FALL
+    STATE_FALL,
+    STATE_DASH          // new
 };
 
 struct Animation {
@@ -24,7 +25,6 @@ struct Animation {
 
 class Player {
 public:
-    // Modifiable hitbox dimensions – change these to resize the collision box
     static constexpr float HITBOX_WIDTH  = 60.0f;
     static constexpr float HITBOX_HEIGHT = 90.0f;
 
@@ -41,6 +41,14 @@ public:
     void jump();
     void stop_moving();
     void stop_vertical_movement();
+
+    // --- new abilities ---
+    void dash();
+    void on_land();                        // call when player touches ground
+    void enable_double_jump(bool enable);
+    void enable_dash(bool enable);
+    bool get_is_dashing() const { return is_dashing; }
+    // --------------------
 
     point_2d get_position() const { return position; }
     void set_position(point_2d new_pos) { position = new_pos; }
@@ -69,6 +77,20 @@ private:
     int animation_timer;
     std::map<PlayerState, Animation> animations;
     Animation* current_animation;
+
+    // --- double jump ---
+    bool double_jump_enabled;
+    bool double_jump_available;    // true when grounded, consumed by second jump
+
+    // --- dash ---
+    bool dash_enabled;
+    bool is_dashing;
+    int   dash_direction;          // 1 = right, -1 = left
+    float dash_speed;
+    int   dash_frames;
+    int   dash_timer;
+    int   dash_cooldown;
+    int   dash_cooldown_timer;
 
     void setup_animations();
     void load_animation(const std::string& filename, PlayerState state,
